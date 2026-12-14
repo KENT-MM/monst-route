@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="モンストルート">
+<title>モンスト ルート予測</title>
+<style>
+:root{--bg:#f4f4f6;--fg:#1c1c20;--card:#fff;--line:#d5d5dc;--acc:#e8590c;--mut:#6b6b76;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0b0e;--fg:#ececf0;--card:#1d1d22;--line:#34343c;--acc:#ff8a3d;--mut:#9a9aa6;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b0b0e;--fg:#ececf0;--card:#1d1d22;--line:#34343c;--acc:#ff8a3d;--mut:#9a9aa6;color-scheme:dark}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.wrap{position:relative;flex:1;min-height:0}
+.stage{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:flex-start;justify-content:center}
+canvas{display:block;touch-action:none;background:#000}
+.bar{display:flex;align-items:center;gap:5px;padding:6px 4px 2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:8px 11px}
+button,label.ib{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:15px;cursor:pointer;line-height:1}
+button.on{background:var(--acc);color:#fff}
+label.ib{display:inline-block}
+.sp{flex:1}
+#nLabel{font-size:13px;min-width:52px;text-align:center;white-space:nowrap}
+input[type=file]{display:none}
+.sheet{position:absolute;left:6px;right:6px;bottom:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.sheet[hidden]{display:none}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.row span{width:60px;color:var(--mut)}
+.row output{width:46px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.row input[type=range]{flex:1}
+.row.top{justify-content:space-between}
+#toast{position:absolute;left:10px;right:10px;top:10px;background:rgba(0,0,0,.78);color:#fff;font-size:13px;padding:8px 12px;border-radius:10px;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
+#toast.show{opacity:1}
+#pz{position:absolute;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:5}
+#pz[hidden]{display:none}
+#pbox{width:78%;min-height:150px;box-sizing:border-box;border:2px dashed var(--acc);border-radius:16px;background:var(--card);color:var(--fg);display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-size:15px;outline:none;-webkit-user-select:text;user-select:text}
+#pbox:empty::before{content:"ここを長押しして\A「ペースト」を選んでください";white-space:pre;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="stage" id="stage"><canvas id="cv"></canvas></div>
+<div id="toast"></div>
+<div id="pz" hidden><div id="pbox" contenteditable="true" inputmode="none"></div><button id="pzClose">閉じる</button></div>
+<div class="sheet" id="sheet" hidden>
+<div class="row top"><b>盤面の枠・設定</b><button id="close">閉じる</button></div>
+<div class="row"><span>左</span><input type="range" id="sL" min="0" max="0.4" step="0.001"><output></output></div>
+<div class="row"><span>右</span><input type="range" id="sR" min="0.6" max="1" step="0.001"><output></output></div>
+<div class="row"><span>上</span><input type="range" id="sT" min="0" max="0.5" step="0.001"><output></output></div>
+<div class="row"><span>下</span><input type="range" id="sB" min="0.4" max="1" step="0.001"><output></output></div>
+<div class="row"><span>弾の半径</span><input type="range" id="sRad" min="0" max="0.06" step="0.001"><output></output></div>
+<div class="row"><label><input type="checkbox" id="cut"> 取り込み時に上(時計)と下の余白をカット</label></div>
+<div class="row"><label><input type="checkbox" id="zoom"> さらに盤面に合わせて拡大</label></div>
+<div class="row"><label><input type="checkbox" id="inv"> 引っ張りと逆方向に発射</label></div>
+</div>
+</div>
+<div class="bar">
+<div class="seg"><button id="mPos" class="on">位置</button><button id="mDir">方向</button></div>
+<button id="paste" aria-label="クリップボードの画像を貼り付け">📋</button>
+<label class="ib" aria-label="写真から選ぶ">🖼<input id="file" type="file" accept="image/*"></label>
+<span class="sp"></span>
+<button id="minus">−</button><b id="nLabel">反射 5</b><button id="plus">＋</button>
+<button id="gear" aria-label="設定">⚙︎</button>
+</div>
+<script>
+(function(){
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d'),stage=document.getElementById('stage');
+var KEY='monst-route-v3';
+var S={img:null,W:540,H:960,L:.025,R:.975,T:.068,B:.76,rad:.028,n:5,inv:true,zoom:false,cut:true,bx:.5,by:.66,ang:-1.9,mode:'pos'};
+var saved=['L','R','T','B','rad','n','inv','zoom','cut'];
+try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);saved.forEach(function(k){if(o[k]!==undefined)S[k]=o[k];});}}catch(e){}
+function save(){try{var o={};saved.forEach(function(k){o[k]=S[k];});localStorage.setItem(KEY,JSON.stringify(o));}catch(e){}}
+var tt;function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show');},2600);}
+// 表示範囲(画像のうち見せる縦の範囲)。拡大オンなら盤面+少し余白だけ
+function view(){if(S.zoom){var a=Math.max(0,S.T-.012),b=Math.min(1,S.B+.03);var r=stage.getBoundingClientRect();if(r.width>0&&r.height>0){var fb=a+(S.W*r.height/r.width)/S.H;b=Math.min(1,Math.max(b,fb));}return[a*S.H,Math.max(1,(b-a)*S.H)];}return[0,S.H];}
+function fit(){var r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
+var s=Math.min(r.width/cv.width,r.height/cv.height);cv.style.width=Math.floor(cv.width*s)+'px';cv.style.height=Math.floor(cv.height*s)+'px';}
+function size(){var v=view();cv.width=S.W;cv.height=Math.round(v[1]);fit();draw();}
+function path(){
+var W=S.W,H=S.H,r=S.rad*W,L=S.L*W+r,R=S.R*W-r,T=S.T*H+r,B=S.B*H-r;
+var x=Math.min(Math.max(S.bx*W,L),R),y=Math.min(Math.max(S.by*H,T),B);
+var dx=Math.cos(S.ang),dy=Math.sin(S.ang),pts=[[x,y]];
+for(var i=0;i<=S.n;i++){
+var tx=dx>1e-9?(R-x)/dx:dx<-1e-9?(L-x)/dx:Infinity;
+var ty=dy>1e-9?(B-y)/dy:dy<-1e-9?(T-y)/dy:Infinity;
+var t=Math.min(tx,ty);if(!isFinite(t))break;
+x+=dx*t;y+=dy*t;pts.push([x,y]);
+if(tx<=ty+1e-9)dx=-dx;if(ty<=tx+1e-9)dy=-dy;}
+return pts;}
+function draw(){
+var W=S.W,H=S.H,k=W/540,v=view();
+ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+ctx.setTransform(1,0,0,1,0,-v[0]);
+if(S.img){ctx.drawImage(S.img,0,0,W,H);}
+else{ctx.fillStyle='#0b0b10';ctx.fillRect(0,v[0],W,v[1]);
+ctx.fillStyle='#9a9aa6';ctx.font=(17*k)+'px sans-serif';ctx.textAlign='center';
+ctx.fillText('📋 をタップで最新スクショを貼り付け',W/2,v[0]+v[1]*.45);
+ctx.fillText('(または 🖼 から選択)',W/2,v[0]+v[1]*.45+26*k);}
+ctx.setLineDash([8*k,6*k]);ctx.strokeStyle='rgba(0,220,255,.8)';ctx.lineWidth=2*k;
+ctx.strokeRect(S.L*W,S.T*H,(S.R-S.L)*W,(S.B-S.T)*H);ctx.setLineDash([]);
+var p=path();
+ctx.lineJoin='round';ctx.lineCap='round';
+ctx.beginPath();p.forEach(function(q,i){i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});
+ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=7*k;ctx.stroke();
+ctx.strokeStyle='#fff';ctx.lineWidth=3.5*k;ctx.stroke();
+ctx.font='bold '+(15*k)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+for(var i=1;i<p.length;i++){
+ctx.beginPath();ctx.arc(p[i][0],p[i][1],9*k,0,7);ctx.fillStyle='#ff5a1f';ctx.fill();
+ctx.fillStyle='#fff';ctx.fillText(i,p[i][0],p[i][1]+1*k);}
+ctx.beginPath();ctx.arc(p[0][0],p[0][1],S.rad*W,0,7);
+ctx.strokeStyle='#ffd43b';ctx.lineWidth=3*k;ctx.stroke();
+ctx.setTransform(1,0,0,1,0,0);ctx.textBaseline='alphabetic';
+document.getElementById('nLabel').textContent='反射 '+S.n;}
+function pos(e){var b=cv.getBoundingClientRect(),v=view();
+return[(e.clientX-b.left)/b.width,(((e.clientY-b.top)/b.height)*v[1]+v[0])/S.H];}
+function apply(e){
+var q=pos(e);
+if(S.mode==='pos'){S.bx=Math.min(Math.max(q[0],0),1);S.by=Math.min(Math.max(q[1],0),1);}
+else{var vx=(q[0]-S.bx)*S.W,vy=(q[1]-S.by)*S.H;
+if(Math.hypot(vx,vy)<4)return;
+if(S.inv){vx=-vx;vy=-vy;}
+S.ang=Math.atan2(vy,vx);}
+draw();}
+var down=false;
+cv.addEventListener('pointerdown',function(e){
+if(!S.img){tryPaste(false);return;}
+down=true;cv.setPointerCapture(e.pointerId);apply(e);});
+cv.addEventListener('pointermove',function(e){if(down)apply(e);});
+cv.addEventListener('pointerup',function(){down=false;});
+cv.addEventListener('pointercancel',function(){down=false;});
+function setMode(m){S.mode=m;document.getElementById('mPos').classList.toggle('on',m==='pos');document.getElementById('mDir').classList.toggle('on',m==='dir');}
+document.getElementById('mPos').onclick=function(){setMode('pos');};
+document.getElementById('mDir').onclick=function(){setMode('dir');};
+document.getElementById('minus').onclick=function(){S.n=Math.max(0,S.n-1);save();draw();};
+document.getElementById('plus').onclick=function(){S.n=Math.min(30,S.n+1);save();draw();};
+var sheet=document.getElementById('sheet');
+document.getElementById('gear').onclick=function(){sheet.hidden=!sheet.hidden;};
+document.getElementById('close').onclick=function(){sheet.hidden=true;};
+function useImage(im){var w=im.naturalWidth,h=im.naturalHeight,src=im;if(S.cut&&h/w>1.9){var y0=Math.round(h*.1252),y1=Math.round(h*.869),c=document.createElement('canvas');c.width=w;c.height=y1-y0;c.getContext('2d').drawImage(im,0,y0,w,y1-y0,0,0,w,y1-y0);src=c;h=y1-y0;}S.img=src;S.W=w;S.H=h;size();}
+function loadBlob(f){
+var u=URL.createObjectURL(f),im=new Image();
+im.onload=function(){useImage(im);URL.revokeObjectURL(u);};
+im.onerror=function(){toast('画像を読み込めませんでした');};
+im.src=u;}
+document.getElementById('file').onchange=function(e){var f=e.target.files[0];if(f)loadBlob(f);e.target.value='';};
+// クリップボードの画像を貼り付け(silent=true は自動試行で、失敗しても何も表示しない)
+function tryPaste(silent){
+if(!navigator.clipboard||!navigator.clipboard.read){if(!silent)showPz();return;}
+navigator.clipboard.read().then(function(items){
+for(var i=0;i<items.length;i++){
+var t=null;items[i].types.forEach(function(x){if(!t&&x.indexOf('image/')===0)t=x;});
+if(t){return items[i].getType(t).then(loadBlob);}}
+if(!silent)toast('クリップボードに画像がありません');
+}).catch(function(){if(!silent)showPz();});}
+document.getElementById('paste').onclick=function(){tryPaste(false);};
+var pz=document.getElementById('pz'),pbox=document.getElementById('pbox');
+function showPz(){pbox.innerHTML='';pz.hidden=false;setTimeout(function(){pbox.focus();},60);}
+document.getElementById('pzClose').onclick=function(){pz.hidden=true;};
+pbox.addEventListener('paste',function(e){
+var fs=e.clipboardData&&e.clipboardData.files;
+if(fs)for(var i=0;i<fs.length;i++){if(fs[i].type.indexOf('image/')===0){e.preventDefault();pz.hidden=true;loadBlob(fs[i]);return;}}
+setTimeout(function(){var pi=pbox.querySelector('img');
+if(pi&&pi.src){var c=new Image();c.onload=function(){pz.hidden=true;useImage(c);};c.src=pi.src;}
+else{toast('クリップボードに画像がありません');}
+pbox.innerHTML='';},80);});
+document.addEventListener('paste',function(e){
+var fs=e.clipboardData&&e.clipboardData.files;
+if(fs)for(var i=0;i<fs.length;i++){if(fs[i].type.indexOf('image/')===0){loadBlob(fs[i]);e.preventDefault();return;}}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.img)tryPaste(true);});
+[['sL','L'],['sR','R'],['sT','T'],['sB','B'],['sRad','rad']].forEach(function(a){
+var el=document.getElementById(a[0]),out=el.parentNode.querySelector('output');
+function show(){out.textContent=(S[a[1]]*100).toFixed(1)+'%';}
+el.value=S[a[1]];show();
+el.oninput=function(){S[a[1]]=parseFloat(el.value);show();save();size();};});
+var inv=document.getElementById('inv');inv.checked=S.inv;
+inv.onchange=function(){S.inv=inv.checked;save();};
+var zm=document.getElementById('zoom');zm.checked=S.zoom;
+zm.onchange=function(){S.zoom=zm.checked;save();size();};
+var ct=document.getElementById('cut');ct.checked=S.cut;ct.onchange=function(){S.cut=ct.checked;save();};
+if(window.ResizeObserver){new ResizeObserver(size).observe(stage);}
+window.addEventListener('resize',size);
+size();
+tryPaste(true);
+})();
+</script>
+</body>
+</html>
